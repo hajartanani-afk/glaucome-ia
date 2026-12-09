@@ -1,0 +1,10 @@
+# Versions à figer par l'équipe après un premier essai (même version sur Colab et en local !)
+# Python 3.10 ou 3.11
+tensorflow>=2.15,<2.17
+numpy
+pandas
+scikit-learn
+Pillow
+matplotlib
+seaborn
+streamlit
