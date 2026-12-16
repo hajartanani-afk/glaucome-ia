@@ -17,3 +17,5 @@ data/splits/*
 # Modèles lourds (partagés via le Drive)
 *.keras
 *.h5
+data/ACRIMA/
+data/split/
