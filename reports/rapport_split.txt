@@ -1,0 +1,15 @@
+US4 – Rapport de découpage du dataset ACRIMA
+==============================================
+Images valides : 705 (ignorées : 0)
+Proportions demandées : train 70% / val 15% / test 15%
+Graine aléatoire : 42
+
+Ensemble    Glaucome   Normal   Total  % du total  % glaucome
+train            277      216     493       69.9%       56.2%
+val               59       47     106       15.0%       55.7%
+test              60       46     106       15.0%       56.6%
+TOTAL            396      309     705      100.0%       56.2%
+
+Doublons exacts ou quasi-doublons détectés : 0
+
+Critère d'acceptation (aucune image en double entre les ensembles) : VALIDÉ
