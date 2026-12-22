@@ -8,3 +8,4 @@ Pillow
 matplotlib
 seaborn
 streamlit
+keras==3.3.3
