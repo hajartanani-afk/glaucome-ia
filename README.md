@@ -36,6 +36,12 @@ Le dataset **ACRIMA** (705 images : 309 normales, 396 glaucome) n'est pas dans l
 4. Découpage train / val / test (US4) : `python -m src.split_dataset --copy`
    → `data/splits/splits.csv` (versionné), `reports/rapport_split.txt` et `data_split/{train,val,test}/{normal,glaucome}/` (non versionné).
 
+## Évaluation (US8)
+
+`python -m src.evaluate` : métriques du modèle sur l'ensemble **test** (accuracy, précision, rappel, F1)
+→ `reports/metrics_test.md` (tableau pour le rapport), `reports/metrics_test.json` et `reports/predictions_test.csv`.
+Le seuil de décision vient de `src/config.py` (`THRESHOLD`) : il ne doit pas être réglé sur le test.
+
 Source : Diaz-Pinto et al., 2019 (ACRIMA). Respecter la licence du dataset et le citer dans le rapport.
 
 ## Règles de travail
