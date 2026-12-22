@@ -1,7 +1,9 @@
+"""US5 : augmentation des données, appliquée uniquement à l'ensemble d'entraînement."""
+import csv
+
 import tensorflow as tf
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+
+from src.config import CLASS_NAMES, IMG_SIZE, RAW_DIR, SEED, SPLITS_CSV
 
 augmentation = tf.keras.Sequential([
     tf.keras.layers.RandomFlip("horizontal"),
@@ -9,29 +11,31 @@ augmentation = tf.keras.Sequential([
     tf.keras.layers.RandomBrightness(0.15, value_range=(0, 255)),
 ], name="augmentation")
 
-def charger(dossier, shuffle):
-    return tf.keras.utils.image_dataset_from_directory(
-        dossier, image_size=(224, 224), batch_size=32,
-        label_mode="binary", class_names=["normal", "glaucoma"],
-        shuffle=shuffle, seed=42)
 
-train_ds = charger("data_split/train", True)
-val_ds = charger("data_split/val", False)
-test_ds = charger("data_split/test", False)
+def _lire(chemin, label):
+    img = tf.io.decode_image(tf.io.read_file(chemin), channels=3, expand_animations=False)
+    return tf.image.resize(img, IMG_SIZE), label
 
-# Augmentation UNIQUEMENT sur le train
-train_aug = train_ds.map(lambda x, y: (augmentation(x, training=True), y))
+
+def charger(split, batch_size=32):
+    """split = "train", "val" ou "test". Images en 0-255 ; augmentées si train."""
+    chemins, labels = [], []
+    with open(SPLITS_CSV, encoding="utf-8") as f:
+        for ligne in csv.DictReader(f):
+            if ligne["split"] == split:
+                y = 0 if ligne["label"] == "normal" else 1
+                chemins.append(str(RAW_DIR / CLASS_NAMES[y] / ligne["file"]))
+                labels.append([float(y)])
+    ds = tf.data.Dataset.from_tensor_slices((chemins, labels))
+    if split == "train":
+        ds = ds.shuffle(len(chemins), seed=SEED)
+    ds = ds.map(_lire).batch(batch_size)
+    if split == "train":
+        ds = ds.map(lambda x, y: (augmentation(x, training=True), y))
+    return ds
+
 
 if __name__ == "__main__":
-    images, _ = next(iter(train_ds))
-    img = images[0:1]
-    plt.figure(figsize=(12, 6))
-    for i in range(8):
-        a = img if i == 0 else augmentation(img, training=True)
-        plt.subplot(2, 4, i + 1)
-        plt.imshow(a[0].numpy().astype("uint8"))
-        plt.title("Originale" if i == 0 else f"Augmentée {i}")
-        plt.axis("off")
-    plt.tight_layout()
-    plt.savefig("exemples_us5.png", dpi=120)
-    print("Image enregistrée : exemples_us5.png")
+    for nom in ("train", "val", "test"):
+        total = sum(len(y) for _, y in charger(nom))
+        print(f"{nom} : {total} images")
