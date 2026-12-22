@@ -33,6 +33,8 @@ Le dataset **ACRIMA** (705 images : 309 normales, 396 glaucome) n'est pas dans l
 1. Récupérer l'archive dans le Drive partagé de l'équipe (ou sur figshare, page ACRIMA).
 2. Dézipper, puis lancer : `python -m src.organize_acrima CHEMIN_DEZIPPE`
 3. Résultat attendu : `data/raw/acrima/normal/` et `data/raw/acrima/glaucome/`.
+4. Découpage train / val / test (US4) : `python -m src.split_dataset --copy`
+   → `data/splits/splits.csv` (versionné), `reports/rapport_split.txt` et `data_split/{train,val,test}/{normal,glaucome}/` (non versionné).
 
 Source : Diaz-Pinto et al., 2019 (ACRIMA). Respecter la licence du dataset et le citer dans le rapport.
 
