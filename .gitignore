@@ -19,3 +19,4 @@ data/splits/*
 *.h5
 data/ACRIMA/
 data/split/
+data_split/

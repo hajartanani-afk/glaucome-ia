@@ -7,20 +7,25 @@ Critère d'acceptation : trois ensembles sans image en double,
                         avec les mêmes proportions de classes.
 
 Ce que fait le script :
-  1. lit les images d'ACRIMA et déduit l'étiquette du nom du fichier
+  1. lit les images d'ACRIMA (par défaut data/raw/acrima/, rangé par la US1,
+     sous-dossiers compris) et déduit l'étiquette du nom du fichier
      ("_g_" = glaucome, sinon normal) ;
-  2. vérifie que chaque image s'ouvre correctement ;
+  2. vérifie que chaque image s'ouvre correctement et qu'elle est rangée
+     dans le bon sous-dossier (normal/ ou glaucome/) ;
   3. détecte les doublons exacts (même contenu) et les quasi-doublons
      (même image légèrement modifiée) et les garde dans le même ensemble,
      pour éviter qu'une image vue à l'entraînement réapparaisse au test ;
   4. découpe de façon stratifiée (mêmes proportions de glaucome dans chaque
-     ensemble) avec une graine fixe, donc le résultat est reproductible ;
+     ensemble) avec la graine de src/config.py, donc le résultat est reproductible ;
   5. vérifie automatiquement le critère d'acceptation ;
-  6. écrit splits.csv, un rapport, et (option --copy) les dossiers
-     train/ val/ test/ prêts pour Keras (image_dataset_from_directory).
+  6. écrit data/splits/splits.csv, reports/rapport_split.txt et (option --copy)
+     les dossiers data_split/{train,val,test}/{normal,glaucome}/ pour Keras.
 
-Utilisation :
-  python split_dataset.py --images Database/Images --out data_split --copy
+Les chemins, la graine, les proportions et les noms de classes viennent de
+src/config.py, pour rester cohérent avec le reste du projet.
+
+Utilisation (depuis la racine du dépôt) :
+  python -m src.split_dataset --copy
 
 Dépendances : numpy, pillow, scikit-learn
 """
@@ -38,29 +43,49 @@ import numpy as np
 from PIL import Image
 from sklearn.model_selection import train_test_split
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:  # permet aussi : python src/split_dataset.py
+    sys.path.insert(0, str(ROOT))
+
+from src.config import (  # noqa: E402
+    CLASS_NAMES, LABEL_GLAUCOME, LABEL_NORMAL, RAW_DIR, SEED, SPLITS_CSV,
+    TEST_RATIO, TRAIN_RATIO, VAL_RATIO,
+)
+
+NORMAL = CLASS_NAMES[LABEL_NORMAL]       # "normal"
+GLAUCOME = CLASS_NAMES[LABEL_GLAUCOME]   # "glaucome"
+SPLIT_DIR = ROOT / "data_split"
+REPORT_PATH = ROOT / "reports" / "rapport_split.txt"
+
 NAME_PATTERN = re.compile(r"^Im(\d{3})(_g)?_ACRIMA\.(jpg|jpeg|png)$", re.IGNORECASE)
-CLASSES = ("glaucoma", "normal")
 NEAR_DUPLICATE_THRESHOLD = 8  # bits différents sur 256 (dHash 16x16)
 
 
 def parse_args():
     p = argparse.ArgumentParser(description="Découpage stratifié 70/15/15 du dataset ACRIMA")
-    p.add_argument("--images", required=True, type=Path, help="Dossier contenant les images ACRIMA")
-    p.add_argument("--out", default=Path("data_split"), type=Path, help="Dossier de sortie")
-    p.add_argument("--train", default=0.70, type=float)
-    p.add_argument("--val", default=0.15, type=float)
-    p.add_argument("--test", default=0.15, type=float)
-    p.add_argument("--seed", default=42, type=int, help="Graine aléatoire (reproductibilité)")
-    p.add_argument("--copy", action="store_true", help="Copier les images dans out/<split>/<classe>/")
+    p.add_argument("--images", default=RAW_DIR, type=Path,
+                   help=f"Dossier des images ACRIMA, sous-dossiers compris (défaut : {RAW_DIR})")
+    p.add_argument("--out", default=SPLIT_DIR, type=Path,
+                   help=f"Dossier des copies train/val/test (défaut : {SPLIT_DIR})")
+    p.add_argument("--csv", default=SPLITS_CSV, type=Path,
+                   help=f"Fichier de référence du découpage (défaut : {SPLITS_CSV})")
+    p.add_argument("--report", default=REPORT_PATH, type=Path,
+                   help=f"Rapport de vérification (défaut : {REPORT_PATH})")
+    p.add_argument("--train", default=TRAIN_RATIO, type=float)
+    p.add_argument("--val", default=VAL_RATIO, type=float)
+    p.add_argument("--test", default=TEST_RATIO, type=float)
+    p.add_argument("--seed", default=SEED, type=int, help="Graine aléatoire (reproductibilité)")
+    p.add_argument("--copy", action="store_true",
+                   help="Copier les images dans <out>/<split>/<classe>/")
     return p.parse_args()
 
 
 def label_from_name(name):
-    """Retourne 'glaucoma' ou 'normal' selon le nom ACRIMA, ou None si le nom est inattendu."""
+    """Retourne 'glaucome' ou 'normal' selon le nom ACRIMA, ou None si le nom est inattendu."""
     m = NAME_PATTERN.match(name)
     if not m:
         return None
-    return "glaucoma" if m.group(2) else "normal"
+    return GLAUCOME if m.group(2) else NORMAL
 
 
 def file_md5(path):
@@ -75,13 +100,25 @@ def dhash(img):
 
 
 def load_dataset(images_dir):
-    records, skipped = [], []
-    for path in sorted(images_dir.iterdir()):
-        if not path.is_file():
+    """Lit toutes les images (sous-dossiers compris), triées par nom de fichier.
+
+    Le tri par nom garantit le même ordre, donc le même découpage, que les images
+    soient dans un seul dossier (ACRIMA dézippé) ou rangées en normal/ et glaucome/.
+    """
+    records, skipped, seen = [], [], set()
+    files = sorted((p for p in images_dir.rglob("*") if p.is_file()), key=lambda p: p.name)
+    for path in files:
+        if path.name.startswith("."):  # .gitkeep, fichiers cachés
             continue
         label = label_from_name(path.name)
         if label is None:
             skipped.append((path.name, "nom de fichier inattendu"))
+            continue
+        if path.name in seen:
+            skipped.append((path.name, f"nom en double, ignoré : {path}"))
+            continue
+        if path.parent.name in (NORMAL, GLAUCOME) and path.parent.name != label:
+            skipped.append((path.name, f"rangé dans {path.parent.name}/ mais le nom indique {label}"))
             continue
         try:
             with Image.open(path) as img:
@@ -91,6 +128,7 @@ def load_dataset(images_dir):
         except Exception as exc:  # image corrompue ou illisible
             skipped.append((path.name, f"illisible : {exc}"))
             continue
+        seen.add(path.name)
         records.append({"file": path.name, "path": path, "label": label,
                         "md5": file_md5(path), "dhash": fingerprint, "size": size})
     return records, skipped
@@ -175,21 +213,21 @@ def main():
     if abs(args.train + args.val + args.test - 1.0) > 1e-6:
         sys.exit("Erreur : train + val + test doit valoir 1.0")
     if not args.images.is_dir():
-        sys.exit(f"Erreur : dossier introuvable : {args.images}")
+        sys.exit(f"Erreur : dossier introuvable : {args.images}\n"
+                 "Lancez d'abord la US1 : python -m src.organize_acrima CHEMIN_DEZIPPE")
 
     records, skipped = load_dataset(args.images)
     if not records:
-        sys.exit("Erreur : aucune image ACRIMA trouvée")
+        sys.exit(f"Erreur : aucune image ACRIMA trouvée dans {args.images}")
 
     groups, near_pairs = build_groups(records)
     assignment = stratified_split(groups, records, args.train, args.val, args.test, args.seed)
     errors = check_acceptance(records, assignment)
 
-    args.out.mkdir(parents=True, exist_ok=True)
-
     # 1) splits.csv : la référence que toute l'équipe utilise
-    with open(args.out / "splits.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
+    args.csv.parent.mkdir(parents=True, exist_ok=True)
+    with open(args.csv, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["file", "label", "split"])
         for i, r in enumerate(records):
             w.writerow([r["file"], r["label"], assignment[i]])
@@ -197,7 +235,7 @@ def main():
     # 2) dossiers train/val/test/<classe>/ pour Keras
     if args.copy:
         for split in ("train", "val", "test"):
-            for cls in CLASSES:
+            for cls in (NORMAL, GLAUCOME):
                 d = args.out / split / cls
                 if d.exists():
                     shutil.rmtree(d)
@@ -218,9 +256,9 @@ def main():
         f"{'Ensemble':<10}{'Glaucome':>10}{'Normal':>9}{'Total':>8}{'% du total':>12}{'% glaucome':>12}",
     ]
     for split in ("train", "val", "test"):
-        g, n = counts[(split, "glaucoma")], counts[(split, "normal")]
+        g, n = counts[(split, GLAUCOME)], counts[(split, NORMAL)]
         lines.append(f"{split:<10}{g:>10}{n:>9}{g + n:>8}{(g + n) / total:>12.1%}{g / (g + n):>12.1%}")
-    g_all = sum(1 for r in records if r["label"] == "glaucoma")
+    g_all = sum(1 for r in records if r["label"] == GLAUCOME)
     lines.append(f"{'TOTAL':<10}{g_all:>10}{total - g_all:>9}{total:>8}{1:>12.1%}{g_all / total:>12.1%}")
     lines += [
         "",
@@ -235,7 +273,8 @@ def main():
               + ("VALIDÉ" if not errors else "ÉCHEC")]
     lines += [f"  ! {e}" for e in errors]
     report = "\n".join(lines)
-    (args.out / "rapport_split.txt").write_text(report + "\n", encoding="utf-8")
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(report + "\n", encoding="utf-8")
     print(report)
 
     sys.exit(1 if errors else 0)
