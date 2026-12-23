@@ -1,9 +1,36 @@
 """Application Streamlit (US9 à US12)."""
+import base64
+import io
+import sys
+from pathlib import Path
+
 import streamlit as st
+import tensorflow as tf
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.config import MODEL_PATH, THRESHOLD
+from src.preprocessing import prepare_for_model
+
+
+@st.cache_resource  # le modèle n'est chargé qu'une seule fois
+def charger_modele():
+    return tf.keras.models.load_model(MODEL_PATH)
+
+
+def afficher_image(image, nom):
+    """Intègre l'image directement dans la page (évite le chargement séparé qui échoue)."""
+    tampon = io.BytesIO()
+    image.save(tampon, format="PNG")
+    code = base64.b64encode(tampon.getvalue()).decode()
+    st.markdown(f'<img src="data:image/png;base64,{code}" width="350">', unsafe_allow_html=True)
+    st.caption(nom)
+
 
 st.title("Glaucoma Detection System")
 st.warning("Prototype pédagogique : ceci n'est pas un diagnostic médical.")
+
+modele = charger_modele()  # chargé dès l'ouverture de l'application
 
 # US9 : importer des images du fond d'œil
 fichiers = st.file_uploader(
@@ -14,4 +41,16 @@ fichiers = st.file_uploader(
 
 for fichier in fichiers:
     image = Image.open(fichier).convert("RGB")
-    st.image(image, caption=fichier.name, width=350)
+    afficher_image(image, fichier.name)
+
+    # US10 : résultat et score de confiance
+    x = prepare_for_model(fichier)  # pixels bruts : le modèle normalise lui-même
+    p = float(modele.predict(x, verbose=0)[0][0])  # probabilité de glaucome (1 = glaucome)
+
+    if p >= THRESHOLD:
+        st.subheader("Signes compatibles avec le glaucome")
+        score = p
+    else:
+        st.subheader("Pas de signes compatibles avec le glaucome")
+        score = 1 - p
+    st.metric("Score de confiance", f"{score:.1%}")
