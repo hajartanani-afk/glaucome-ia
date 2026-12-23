@@ -8,9 +8,12 @@ import streamlit as st
 import tensorflow as tf
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # racine du projet
+
+from ui import afficher_avertissement, afficher_erreur
 from src.config import MODEL_PATH, THRESHOLD
 from src.preprocessing import prepare_for_model
+from src.validation import valider_image
 
 
 @st.cache_resource  # le modèle n'est chargé qu'une seule fois
@@ -40,6 +43,13 @@ fichiers = st.file_uploader(
 )
 
 for fichier in fichiers:
+    # US12 : refuser un fichier invalide sans faire planter l'application
+    ok, message = valider_image(fichier)
+    if not ok:
+        afficher_erreur(f"{fichier.name} : {message}")
+        continue  # on passe au fichier suivant
+    fichier.seek(0)  # revenir au début du fichier après la vérification
+
     image = Image.open(fichier).convert("RGB")
     afficher_image(image, fichier.name)
 
@@ -54,3 +64,6 @@ for fichier in fichiers:
         st.subheader("Pas de signes compatibles avec le glaucome")
         score = 1 - p
     st.metric("Score de confiance", f"{score:.1%}")
+
+    # US11 : avertissement à côté de chaque résultat
+    afficher_avertissement()
