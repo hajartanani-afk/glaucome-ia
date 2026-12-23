@@ -1,0 +1,24 @@
+{
+  "dataset": "RIM-ONE DL",
+  "variant": "partitioned_randomly",
+  "date": "2026-12-23",
+  "model": "glaucoma_mobilenetv2.keras",
+  "threshold": 0.5,
+  "n_images": 485,
+  "n_glaucome": 172,
+  "n_normal": 313,
+  "metrics": {
+    "accuracy": 0.5918,
+    "precision": 0.4567,
+    "recall": 0.7965,
+    "f1": 0.5805,
+    "auc": 0.7005
+  },
+  "counts": {
+    "vrais_positifs": 137,
+    "faux_positifs": 163,
+    "faux_negatifs": 35,
+    "vrais_negatifs": 150
+  },
+  "ignored": 0
+}
