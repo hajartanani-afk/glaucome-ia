@@ -45,6 +45,14 @@ Le seuil de décision vient de `src/config.py` (`THRESHOLD`) : il ne doit pas ê
 `python -m src.figures_evaluation` (US13, après la US8) : matrice de confusion et courbe ROC du test
 → `reports/figures/confusion_matrix_test.png`, `reports/figures/roc_curve_test.png` et `reports/roc_test.json` (AUC).
 
+## Test sur un second dataset (US14)
+
+RIM-ONE DL (485 images recadrées autour du disque optique, comme ACRIMA) : télécharger le ZIP depuis https://github.com/miag-ull/rim-one-dl, puis le dézipper dans `data/raw/rimone_dl/` (non versionné).
+
+`python -m src.evaluate_external --images data/raw/rimone_dl`
+→ `reports/metrics_external_rimone_dl.md` (comparaison avec le test ACRIMA), `.json` et `reports/predictions_external_rimone_dl.csv`.
+Aucune image de RIM-ONE DL ne sert à entraîner ou régler le modèle.
+
 Source : Diaz-Pinto et al., 2019 (ACRIMA). Respecter la licence du dataset et le citer dans le rapport.
 
 ## Règles de travail
