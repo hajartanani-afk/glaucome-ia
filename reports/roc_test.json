@@ -1,0 +1,16 @@
+{
+  "split": "test",
+  "n_images": 106,
+  "auc": 0.9953,
+  "threshold": 0.5,
+  "point_de_fonctionnement": {
+    "taux_vrais_positifs": 0.8833,
+    "taux_faux_positifs": 0.0
+  },
+  "matrice_de_confusion": {
+    "vrais_negatifs": 46,
+    "faux_positifs": 0,
+    "faux_negatifs": 7,
+    "vrais_positifs": 53
+  }
+}

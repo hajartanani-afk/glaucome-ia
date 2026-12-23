@@ -42,6 +42,9 @@ Le dataset **ACRIMA** (705 images : 309 normales, 396 glaucome) n'est pas dans l
 → `reports/metrics_test.md` (tableau pour le rapport), `reports/metrics_test.json` et `reports/predictions_test.csv`.
 Le seuil de décision vient de `src/config.py` (`THRESHOLD`) : il ne doit pas être réglé sur le test.
 
+`python -m src.figures_evaluation` (US13, après la US8) : matrice de confusion et courbe ROC du test
+→ `reports/figures/confusion_matrix_test.png`, `reports/figures/roc_curve_test.png` et `reports/roc_test.json` (AUC).
+
 Source : Diaz-Pinto et al., 2019 (ACRIMA). Respecter la licence du dataset et le citer dans le rapport.
 
 ## Règles de travail
